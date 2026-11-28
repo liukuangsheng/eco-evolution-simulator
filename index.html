@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生态进化模拟器</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='8' cy='14' r='4' fill='%23e05252'/%3E%3Ccircle cx='16' cy='9' r='3' fill='%234caf6d'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#101613; --panel:#18211c; --panel-2:#1f2a23; --line:#2a362f;
+  --txt:#e7ece8; --sub:#93a39a; --muted:#6b7a71;
+  --green:#4caf6d; --green-soft:#7cc99b; --white:#f2f4f1; --red:#e05252;
+  --amber:#e0a452; --radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--txt);
+  font-family:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:14px; line-height:1.5;
+}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 18px 40px}
+
+/* ===== 顶部 ===== */
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.brand{display:flex;align-items:baseline;gap:12px}
+.brand h1{font-size:22px;font-weight:900;letter-spacing:.5px}
+.brand .tag{color:var(--sub);font-size:12.5px}
+.status-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--sub);font-size:12.5px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.status-pill.run .dot{background:var(--green-soft);box-shadow:0 0 8px var(--green-soft)}
+.status-pill.run{color:var(--green-soft)}
+header .spacer{flex:1}
+
+.btn{border:1px solid var(--line);background:var(--panel-2);color:var(--txt);
+  padding:8px 16px;border-radius:10px;font-size:13.5px;font-weight:500;cursor:pointer;
+  font-family:inherit;transition:.15s}
+.btn:hover{border-color:var(--green-soft)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#0e1510;font-weight:700}
+.btn.primary:hover{background:var(--green-soft)}
+.btn.danger:hover{border-color:var(--red);color:var(--red)}
+.btn.small{padding:6px 11px;font-size:12.5px;border-radius:8px}
+
+/* ===== 布局 ===== */
+main{display:grid;grid-template-columns:1fr 340px;gap:16px}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px;position:relative}
+.canvas-box{position:relative;border-radius:10px;overflow:hidden;background:#0c120f}
+#sim{display:block;width:100%;height:740px}
+.legend{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:7px;
+  background:rgba(12,18,15,.72);backdrop-filter:blur(6px);padding:10px 12px;border-radius:10px;border:1px solid var(--line)}
+.legend .li{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.legend .sw{width:11px;height:11px;border-radius:50%}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:1280px){.charts{grid-template-columns:1fr}}
+.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.hud .cell{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.hud .num{font-family:"JetBrains Mono",monospace;font-size:20px;font-weight:600}
+.hud .lab{font-size:11.5px;color:var(--sub);margin-top:2px}
+.hud .cell.g .num{color:var(--green-soft)}
+.hud .cell.r .num{color:var(--red)}
+.hud .cell.w .num{color:var(--white)}
+.hud .cell.m .num{color:var(--amber)}
+
+/* ===== 右侧面板 ===== */
+aside{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.card>h2{font-size:13px;font-weight:700;padding:13px 15px 8px;letter-spacing:.3px;display:flex;justify-content:space-between;align-items:center}
+.card>h2 .hint{font-weight:300;color:var(--muted);font-size:11px}
+.card .body{padding:4px 15px 15px}
+
+.ctl{margin:11px 0}
+.ctl .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.ctl label{font-size:12.5px;color:var(--sub)}
+.ctl .val{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--green-soft)}
+input[type=range]{width:100%;appearance:none;height:4px;border-radius:4px;background:var(--line);outline:none}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;background:var(--green-soft);cursor:pointer;border:2px solid var(--bg)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+
+.reward-list .ctl{margin:9px 0}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.note{font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:10px}
+
+#chart,#chart2{width:100%;height:200px;display:block}
+.chart-legend{display:flex;gap:14px;font-size:11.5px;color:var(--sub);padding:0 2px 8px}
+.chart-legend .li{display:flex;align-items:center;gap:6px}
+
+.rules{font-size:12.5px;color:var(--sub);line-height:1.75}
+.rules li{margin:6px 0 6px 18px}
+.rules b{color:var(--txt)}
+.save-status{font-size:11.5px;color:var(--muted);margin-top:8px;min-height:16px}
+
+footer{margin-top:18px;color:var(--muted);font-size:11.5px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <h1>生态进化模拟器</h1>
+      <span class="tag">捕食者 · 被捕食者 · 生产者 · 可学习的种群</span>
+    </div>
+    <span class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">未开始</span></span>
+    <div class="spacer"></div>
+    <button class="btn primary" id="btnStart">开始演化</button>
+    <button class="btn" id="btnPause">暂停</button>
+    <button class="btn danger" id="btnReset">重置</button>
+  </header>
+
+  <main>
+    <!-- ===== 舞台 ===== -->
+    <section class="stage">
+      <div class="canvas-box">
+        <canvas id="sim"></canvas>
+        <div class="legend">
+          <div class="li"><span class="sw" style="background:var(--red)"></span>捕食者（红）</div>
+          <div class="li"><span class="sw" style="background:var(--white)"></span>被捕食者（白）</div>
+          <div class="li"><span class="sw" style="background:var(--green)"></span>生产者（绿）</div>
+        </div>
+      </div>
+      <div class="hud">
+        <div class="cell w"><div class="num" id="hudPrey">0</div><div class="lab">被捕食者</div></div>
+        <div class="cell r"><div class="num" id="hudPred">0</div><div class="lab">捕食者</div></div>
+        <div class="cell g"><div class="num" id="hudPlant">0</div><div class="lab">生产者</div></div>
+        <div class="cell m"><div class="num" id="hudGen">0</div><div class="lab">演化代数</div></div>
+      </div>
+      <div class="charts">
+        <div class="card">
+          <h2>种群趋势</h2>
+          <div class="body">
+            <div class="chart-legend">
+              <span class="li"><span class="sw" style="background:var(--white)"></span>被捕食者</span>
+              <span class="li"><span class="sw" style="background:var(--red)"></span>捕食者</span>
+              <span class="li"><span class="sw" style="background:var(--green)"></span>生产者</span>
+            </div>
+            <canvas id="chart"></canvas>
+          </div>
+        </div>
+
+          <div class="card">
+          <h2>猎手 — 猎物数量曲线 <span class="hint">横轴：时间（秒）</span></h2>
+          <div class="body">
+            <div class="chart-legend">
+              <span class="li"><span class="sw" style="background:var(--red)"></span>捕食者</span>
+              <span class="li"><span class="sw" style="background:var(--white)"></span>被捕食者</span>
+            </div>
+            <canvas id="chart2"></canvas>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===== 控制面板 ===== -->
+    <aside>
+
+      <div class="card">
+        <h2>生态参数 <span class="hint">实时生效</span></h2>
+        <div class="body">
+          <div class="grid2">
+            <div class="ctl"><div class="row"><label>初始被捕食者</label><span class="val" id="vPrey">60</span></div>
+              <input type="range" id="pPrey" min="10" max="150" value="80"></div>
+            <div class="ctl"><div class="row"><label>初始捕食者</label><span class="val" id="vPred">7</span></div>
+              <input type="range" id="pPred" min="0" max="40" value="7"></div>
+            <div class="ctl"><div class="row"><label>生产者数量</label><span class="val" id="vPlant">165</span></div>
+              <input type="range" id="pPlant" min="20" max="320" value="165"></div>
+            <div class="ctl"><div class="row"><label>移动速度</label><span class="val" id="vSpeed">1.0</span></div>
+              <input type="range" id="pSpeed" min="0.4" max="2.2" step="0.1" value="1.0"></div>
+            <div class="ctl"><div class="row"><label>能耗（代谢）</label><span class="val" id="vMetab">1.0</span></div>
+              <input type="range" id="pMetab" min="0.3" max="2.0" step="0.1" value="1.0"></div>
+            <div class="ctl"><div class="row"><label>变异幅度</label><span class="val" id="vMut">0.15</span></div>
+              <input type="range" id="pMut" min="0" max="0.4" step="0.01" value="0.15"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card reward-list">
+        <h2>奖励机制 <span class="hint">训练种群的目标函数</span></h2>
+        <div class="body">
+          <div class="ctl"><div class="row"><label>存活奖励（每步）</label><span class="val" id="vRSurvive">+0.02</span></div>
+            <input type="range" id="rSurvive" min="0" max="0.1" step="0.005" value="0.02"></div>
+          <div class="ctl"><div class="row"><label>进食奖励</label><span class="val" id="vREat">+1.0</span></div>
+            <input type="range" id="rEat" min="0" max="3" step="0.1" value="1.0"></div>
+          <div class="ctl"><div class="row"><label>成功逃离奖励</label><span class="val" id="vREscape">+1.5</span></div>
+            <input type="range" id="rEscape" min="0" max="3" step="0.1" value="1.5"></div>
+          <div class="ctl"><div class="row"><label>群体反抗奖励</label><span class="val" id="vRFight">+1.2</span></div>
+            <input type="range" id="rFight" min="0" max="3" step="0.1" value="1.2"></div>
+          <div class="ctl"><div class="row"><label>被捕惩罚</label><span class="val" id="vRDie">-3.0</span></div>
+            <input type="range" id="rDie" min="-5" max="0" step="0.1" value="-3.0"></div>
+          <div class="ctl"><div class="row"><label>捕食意愿（种群均值·学习所得）</label><span class="val" id="vDesire">—</span></div></div>
+          <div class="ctl"><div class="row"><label>伪装强度</label><span class="val" id="vCam">0.6</span></div>
+            <input type="range" id="pCam" min="0" max="1" step="0.05" value="0.6"></div>
+          <div class="ctl"><div class="row"><label>反抗成功率</label><span class="val" id="vFight">0.55</span></div>
+            <input type="range" id="pFight" min="0" max="1" step="0.05" value="0.55"></div>
+          <div class="ctl"><div class="row"><label>反抗冷却（秒）</label><span class="val" id="vFightCd">0.20</span></div>
+            <input type="range" id="pFightCd" min="0.1" max="1" step="0.05" value="0.2"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>记忆存档 <span class="hint">localStorage 持久化</span></h2>
+        <div class="body">
+          <div class="btn-row">
+            <button class="btn small" id="btnSave">保存当前种群记忆</button>
+            <button class="btn small" id="btnLoad">读取记忆</button>
+            <button class="btn small danger" id="btnWipe">清空记忆</button>
+          </div>
+          <div class="save-status" id="saveStatus">尚未存档</div>
+          <div class="note">存档会保存两代之间筛选出的最优行为权重、参数与种群历史；读取后新个体将继承这套“经验”，在其基础上继续变异，逐代变得更擅长觅食、伪装与群体反抗。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>规则说明</h2>
+        <div class="body">
+          <ul class="rules">
+            <li><b>生产者（绿）</b>：静态植物，数量固定；被吃到见底后会在原处缓慢复苏，不会凭空长出新植株。</li>
+            <li><b>被捕食者（白）</b>：以生产者为食；在生产者附近会进入<b>伪装</b>状态，被捕获的概率下降；贴墙逃跑时会沿墙滑走，不会卡在墙角等死。</li>
+            <li><b>捕食者（红）</b>：具备捕食的<b>意愿值</b>——它只是"可以"捕食，真正下不下手取决于自身意愿；意愿由「进食奖励」塑造并遗传，把奖励拖到 0，种群会逐渐放弃捕食。能量不足仍会饿死。繁殖没有任何人为上限：猎物多、植物够吃时，猎手能一路繁衍到几十只；一旦猎物被吃薄，繁殖自然受阻，数量再塌下来；猎手拥挤时会彼此抢食、惊动猎物，得手率随之下降。</li>
+            <li><b>没有保底</b>：不再自动补充任何个体，全靠繁殖与淘汰；某一层灭绝即食物链断裂，画面停在当场显示「已灭绝」，点「开始演化」从初始状态重开。</li>
+            <li><b>群体反抗</b>：一只被捕食者被追击时，若身边有同伴支援，两只可一同抵挡一次攻击，按成功率驱离对方并逃生；抵挡后双方进入短暂冷却（默认 0.2 秒，可在右侧调节），冷却内无法再次联手反抗。</li>
+            <li><b>进化与记忆</b>：每个个体携带一套行为权重，按奖励得分筛选与繁殖，后代继承权重并小幅变异；存档后跨会话保留经验。</li>
+          </ul>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <footer>行为决策为浅层神经网络：被捕食者 5 个输入（自身当前能量 / 天敌距离 / 食物距离 / 同伴数量 / 是否伪装）→ 5 个隐藏神经元 → 5 个动作打分；捕食者 2 个输入（自身能量 / 猎物距离）→ 3 个隐藏神经元 → 3 个动作。自身能量与天敌、食物的信号在隐藏层里相乘权衡：能量低时优先趋向植物觅食，能量充足时优先躲避天敌并抱团；奖励与遗传选择用于模拟“越练越聪明”的过程。</footer>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+ * 生态进化模拟器
+ * 简化感知模型：特征向量 -> 线性权重打分 -> softmax 选动作；
+ * 适应度由奖励机制累计，繁殖时高适应度个体的权重被继承 + 变异。
+ * =================================================================== */
+
+// ---------- 画布 ----------
+const cv = document.getElementById('sim');
+const ctx = cv.getContext('2d');
+const chart = document.getElementById('chart');
+const cctx = chart.getContext('2d');
+const chart2 = document.getElementById('chart2');
+const cctx2 = chart2.getContext('2d');
+let W = 0, H = 0;
+
+function sizeChart(c, cx){
+  c.width = c.clientWidth * devicePixelRatio;
+  c.height = 150 * devicePixelRatio;
+  cx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+}
+function resize(){
+  const box = cv.parentElement;
+  W = box.clientWidth; H = 740;
+  cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  sizeChart(chart, cctx);
+  sizeChart(chart2, cctx2);
+}
+window.addEventListener('resize', resize);
+
+// ---------- 参数（与滑杆双向同步） ----------
+const params = {
+  prey: 80, pred: 7, plant: 165, speed: 1.0, metab: 1.0, mut: 0.15,
+  rSurvive: 0.02, rEat: 1.0, rEscape: 1.5, rFight: 1.2, rDie: -3.0,
+  cam: 0.6, fight: 0.55, fightCd: 0.2,
+  // 内部生态系数（用于平衡，不占滑杆）
+  catchBase: 0.9, preyThresh: 0.85, preyBreed: 0.05, predThresh: 1.15, predBreed: 0.022,
+  preyMax: 1.25, preyFleeMul: 1.2, predMax: 1.7, predMetab: 0.0011, digestFrames: 340, predLife: 1500
+};
+
+const $ = id => document.getElementById(id);
+const sliderMap = [
+  ['pPrey','prey','vPrey', v=>v], ['pPred','pred','vPred', v=>v],
+  ['pPlant','plant','vPlant', v=>v], ['pSpeed','speed','vSpeed', v=>v.toFixed(1)],
+  ['pMetab','metab','vMetab', v=>v.toFixed(1)], ['pMut','mut','vMut', v=>v.toFixed(2)],
+  ['rSurvive','rSurvive','vRSurvive', v=>v.toFixed(2)], ['rEat','rEat','vREat', v=>v.toFixed(1)],
+  ['rEscape','rEscape','vREscape', v=>v.toFixed(1)], ['rFight','rFight','vRFight', v=>v.toFixed(1)],
+  ['rDie','rDie','vRDie', v=>v.toFixed(1)], ['pCam','cam','vCam', v=>v.toFixed(2)],
+  ['pFight','fight','vFight', v=>v.toFixed(2)],
+  ['pFightCd','fightCd','vFightCd', v=>v.toFixed(2)]
+];
+function bindSliders(){
+  sliderMap.forEach(([pid, key, vid, fmt])=>{
+    const el = $(pid);
+    const sync = ()=>{ params[key] = parseFloat(el.value); $(vid).textContent = fmt(params[key]); };
+    el.addEventListener('input', sync); sync();
+  });
+}
+
+// ---------- 工具 ----------
+const rand = (a,b)=>a+Math.random()*(b-a);
+const randn = ()=> (Math.random()+Math.random()+Math.random()-1.5)*1.2;
+const dist = (a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const TAU = Math.PI*2;
+
+// ---------- 行为模型结构（浅层神经网络：输入 → 隐藏层 → 动作） ----------
+// 被捕食者输入 5 维：[自身当前能量, 捕食者临近度, 食物临近度, 同伴临近度, 处于伪装区]
+//   第 1 维就是「个体自身当前能量」，它被显式送进隐藏层，与天敌 / 食物 / 同伴信号做乘性权衡：
+//   能量低时隐藏层放大「食物临近度」通道 → 趋向植物觅食；能量充足时放大「天敌 / 同伴」通道 → 躲避、抱团。
+const PREY_FEATS = 5;
+const PREY_HIDDEN = 5;   // 隐藏层神经元：在 4 个的基础上 +1
+const PREY_ACTS = ['flee','graze','hide','gather','idle'];
+// 捕食者输入 2 维：[自身当前能量, 猎物临近度]
+const PRED_FEATS = 2;
+const PRED_HIDDEN = 3;
+const PRED_ACTS = ['chase','wander','rest'];
+
+// 网络：w1(隐藏×输入) + b1(隐藏) + w2(动作×隐藏) + b2(动作)
+function randomNet(featN, hidN, actN){
+  return {
+    w1: Array.from({length:hidN}, ()=>Array.from({length:featN}, ()=>randn()*0.5)),
+    b1: Array.from({length:hidN}, ()=>0),
+    w2: Array.from({length:actN}, ()=>Array.from({length:hidN}, ()=>randn()*0.5)),
+    b2: Array.from({length:actN}, ()=>0)
+  };
+}
+function cloneNet(net){
+  return { w1:net.w1.map(r=>r.slice()), b1:net.b1.slice(),
+           w2:net.w2.map(r=>r.slice()), b2:net.b2.slice() };
+}
+function forward(net, feats){
+  const h = net.w1.map((row,j)=>{
+    let s = net.b1[j];
+    for(let i=0;i<feats.length;i++) s += row[i]*feats[i];
+    return Math.tanh(s);
+  });
+  return net.w2.map((row,a)=>{
+    let s = net.b2[a];
+    for(let j=0;j<h.length;j++) s += row[j]*h[j];
+    return s;
+  });
+}
+// 旧版单层权重（动作×特征）→ 新网络：隐藏层做恒等直通，行为基本不变，保证旧存档可继续用
+function legacyToNet(flat, featN, hidN, actN){
+  const w1 = Array.from({length:hidN}, (_,j)=>
+    Array.from({length:featN}, (_,i)=> (i===j ? 1 : 0)));
+  const w2 = Array.from({length:actN}, (_,a)=>
+    Array.from({length:hidN}, (_,j)=> (flat[a] && flat[a][j]!==undefined ? flat[a][j] : 0)));
+  return { w1, b1: new Array(hidN).fill(0), w2, b2: new Array(actN).fill(0) };
+}
+// 统一入口：数组=旧版权重，对象=新网络
+function toNet(w, featN, hidN, actN){
+  if(!w) return null;
+  if(Array.isArray(w)) return legacyToNet(w, featN, hidN, actN);
+  if(w.w1 && w.w2) return cloneNet(w);
+  return null;
+}
+// 交叉 + 变异（沿用变异幅度 params.mut）
+function breedNet(a, b){
+  const mixMat = (ma, mb)=>ma.map((row,i)=>row.map((v,j)=>{
+    const other = (mb && mb[i] && mb[i][j]!==undefined) ? mb[i][j] : v;
+    const base = Math.random()<0.5 ? v : other;
+    return clamp(base + randn()*params.mut, -2, 2);
+  }));
+  const mixVec = va=>va.map(v=>clamp(v + randn()*params.mut, -2, 2));
+  return {
+    w1: mixMat(a.w1, b && b.w1), b1: mixVec(a.b1),
+    w2: mixMat(a.w2, b && b.w2), b2: mixVec(a.b2)
+  };
+}
+function softmax(scores){
+  const m = Math.max(...scores);
+  const ex = scores.map(s=>Math.exp((s-m)*1.4));
+  const sum = ex.reduce((a,b)=>a+b,0);
+  return ex.map(e=>e/sum);
+}
+function pickAction(probs){
+  let r = Math.random(), acc = 0;
+  for(let i=0;i<probs.length;i++){ acc += probs[i]; if(r<=acc) return i; }
+  return probs.length-1;
+}
+
+// ---------- 实体 ----------
+let preys = [], preds = [], plants = [];
+let stats = { born:0, died:0, escape:0, fightWin:0, caught:0 };
+let history = [];
+let generation = 0;
+let frame = 0, running = false, paused = false;
+let extinct = false;                      // 灭绝后停在当前画面，等用户重开
+let elitePrey = null, elitePred = null;   // 存档/继承用最优权重
+let inherited = false;
+
+class Plant{
+  constructor(){ this.respawn(); }
+  respawn(){
+    this.x = rand(14, W-14); this.y = rand(14, H-14);
+    this.max = rand(0.6,1); this.energy = this.max;
+  }
+  get alive(){ return this.energy > 0.05; }
+}
+
+class Prey{
+  constructor(x,y,w){
+    this.x=x; this.y=y; this.vx=rand(-.6,.6); this.vy=rand(-.6,.6);
+    this.energy = rand(0.5,0.9); this.age=0; this.fitness=0;
+    this.weights = toNet(w, PREY_FEATS, PREY_HIDDEN, PREY_ACTS.length)
+      || randomNet(PREY_FEATS, PREY_HIDDEN, PREY_ACTS.length);
+    this.act = 4; this.hidden=false; this.support=0;
+    this.cooldown=0; this.r = 5;
+  }
+  features(nearPred, nearPlant, nearMate){
+    return [
+      this.energy,
+      nearPred ? clamp(1 - nearPred.d/180, 0, 1) : 0,
+      nearPlant ? clamp(1 - nearPlant.d/160, 0, 1) : 0,
+      nearMate ? clamp(1 - nearMate.d/120, 0, 1) : 0,
+      this.hidden ? 1 : 0
+    ];
+  }
+  decide(feats){
+    this.act = pickAction(softmax(forward(this.weights, feats)));
+  }
+}
+
+class Predator{
+  constructor(x,y,w,desire){
+    this.x=x; this.y=y; this.vx=rand(-.5,.5); this.vy=rand(-.5,.5);
+    this.energy = rand(0.9,1.0); this.age=0; this.fitness=0;
+    this.weights = toNet(w, PRED_FEATS, PRED_HIDDEN, PRED_ACTS.length)
+      || randomNet(PRED_FEATS, PRED_HIDDEN, PRED_ACTS.length);
+    if(!w){ // 纯随机个体：只给一点"愿意尝试追捕"的初始倾向，不是必须捕食
+      this.weights.w2[0][1] = 0.55; this.weights.w2[1][1] = -0.2; this.weights.w2[2][1] = -0.15;
+    }
+    this.act=1; this.r=7; this.recoil=0;
+    this.lastEat = 0;   // 上次进食的帧号，用于饥饿惩罚
+    this.digest = 0;    // 消化期：刚吃完一段时间内不再捕猎
+    // 捕食意愿（0~1）：不吃是默认，吃不吃由奖励值塑造；个体间有小幅差异
+    this.desire = (desire===undefined)
+      ? clamp(params.rEat*0.85 + (Math.random()-0.5)*0.14, 0, 1)
+      : desire;
+  }
+  get desireTarget(){ return clamp(params.rEat*0.85, 0, 1); }
+  features(nearPrey){
+    return [ this.energy, nearPrey ? clamp(1-nearPrey.d/220,0,1) : 0 ];
+  }
+  decide(feats){
+    this.act = pickAction(softmax(forward(this.weights, feats)));
+  }
+}
+
+// ---------- 内置记忆：40 代预训练得到的精英权重（开箱即具备基础策略） ----------
+const BASE_PREY = {
+  w1: [
+    [-1.3913, 0.8656, 1.6628, 0.3148, 0.1601],
+    [1.4602, 1.9364, -0.5895, 0.1855, 0.3423],
+    [1.2644, -0.2029, -0.2376, 1.3506, -0.5691],
+    [0.2225, -0.0554, 0.8289, -0.289, 1.9775],
+    [-0.6841, 0.2871, 0.136, -0.066, 0.5949]
+  ],
+  b1: [-0.1402, -1.1924, -1.3966, -1.8196, 0.3619],
+  w2: [
+    [0.1091, 2, 0.5187, -0.6219, -0.5463],
+    [2, 0.2547, -0.0046, -0.2769, 0.7182],
+    [-0.3525, 0.1605, 1.1168, 1.0871, -0.1836],
+    [-0.5914, 0.7463, 0.8379, 0.9098, 0.4491],
+    [0.5464, -0.0805, 0.6837, -0.0605, 0.6964]
+  ],
+  b2: [0.0593, 0.1074, 0.2734, -0.1226, -0.2758]
+};
+const BASE_PRED = {
+  w1: [
+    [-1.9251, -0.0664],
+    [1.9809, -0.0765],
+    [-0.2397, 1.8438]
+  ],
+  b1: [1.7457, -1.9561, -0.8802],
+  w2: [
+    [2, -0.189, 1.8056],
+    [0.6078, 0.0773, -0.0805],
+    [0.1668, 1.973, 0.0767]
+  ],
+  b2: [0.3699, 0.1882, -0.566]
+};
+
+// ---------- 世界初始化 ----------
+function makeWeightsFromMemory(kind){
+  // 优先读取存档精英；其次使用内置预训练权重；最后才纯随机。返回值统一为新网络结构
+  const featN = kind==='prey'?PREY_FEATS:PRED_FEATS;
+  const hidN  = kind==='prey'?PREY_HIDDEN:PRED_HIDDEN;
+  const actN  = kind==='prey'?PREY_ACTS.length:PRED_ACTS.length;
+  const saved = kind==='prey' ? elitePrey : elitePred;
+  const base = toNet(saved, featN, hidN, actN)
+            || toNet(kind==='prey' ? BASE_PREY : BASE_PRED, featN, hidN, actN);
+  return breedNet(base, null);
+}
+
+function initWorld(keepMemory){
+  preys = []; preds = []; plants = [];
+  extinct = false;
+  stats = { born:0, died:0, escape:0, fightWin:0, caught:0 };
+  history = []; frame = 0;
+  for(let i=0;i<params.plant;i++) plants.push(new Plant());
+  for(let i=0;i<params.prey;i++){
+    preys.push(new Prey(rand(20,W-20), rand(20,H-20), makeWeightsFromMemory('prey')));
+  }
+  for(let i=0;i<params.pred;i++){
+    preds.push(new Predator(rand(20,W-20), rand(20,H-20), makeWeightsFromMemory('pred')));
+  }
+  if(!keepMemory) generation = 0;
+}
+
+function nearest(list, x, y, maxD=Infinity){
+  let best=null, bd=maxD;
+  for(const e of list){ const d=Math.hypot(e.x-x,e.y-y); if(d<bd){bd=d;best=e;} }
+  return best ? {e:best, d:bd} : null;
+}
+
+// ---------- 动作力 ----------
+function steer(agent, tx, ty, strength, maxV){
+  const dx=tx-agent.x, dy=ty-agent.y, d=Math.hypot(dx,dy)||1;
+  agent.vx += (dx/d)*strength; agent.vy += (dy/d)*strength;
+  const sp=Math.hypot(agent.vx,agent.vy);
+  if(sp>maxV){ agent.vx=agent.vx/sp*maxV; agent.vy=agent.vy/sp*maxV; }
+}
+function wander(agent, strength){
+  agent.vx += randn()*strength; agent.vy += randn()*strength;
+}
+
+// 逃逸方向：直逃方向若指向墙外，就改走沿墙的切向，避免顶在墙角被吃
+function escapeDir(agent, threat){
+  let dx = agent.x - threat.x, dy = agent.y - threat.y;
+  const d = Math.hypot(dx,dy)||1; dx/=d; dy/=d;
+  const m = 46;
+  const nearX = agent.x < m || agent.x > W-m;
+  const nearY = agent.y < m || agent.y > H-m;
+  const cands = [[dx,dy]];
+  if(nearX) cands.push([0, dy>=0?1:-1], [0, dy>=0?-1:1]);
+  if(nearY) cands.push([dx>=0?1:-1,0], [dx>=0?-1:1,0]);
+  if(nearX && nearY) cands.push([dx>=0?1:-1, dy>=0?1:-1], [dx>=0?-1:1, dy>=0?-1:1]);
+
+  let best=[dx,dy], bestScore=-1e9;
+  for(const [cx,cy] of cands){
+    const n = Math.hypot(cx,cy);
+    if(n < 0.3) continue;
+    const ux=cx/n, uy=cy/n;
+    let score = ux*dx + uy*dy;                 // 与原逃离方向的一致性
+    if((agent.x < m && ux < 0) || (agent.x > W-m && ux > 0)) score -= 2;   // 别朝墙里钻
+    if((agent.y < m && uy < 0) || (agent.y > H-m && uy > 0)) score -= 2;
+    if(score > bestScore){ bestScore = score; best=[ux,uy]; }
+  }
+  return best;
+}
+
+// 边界：贴墙时把法向速度清零（沿墙滑行），不反弹回威胁方向
+function slideBounds(a, pad){
+  if(a.x < pad){ a.x = pad; if(a.vx < 0) a.vx = 0; }
+  if(a.x > W-pad){ a.x = W-pad; if(a.vx > 0) a.vx = 0; }
+  if(a.y < pad){ a.y = pad; if(a.vy < 0) a.vy = 0; }
+  if(a.y > H-pad){ a.y = H-pad; if(a.vy > 0) a.vy = 0; }
+}
+
+// ---------- 单步推进 ----------
+const CAM_R = 26, CATCH_R = 15, SUPPORT_R = 42;
+const FPS = 60;
+const fightCdFrames = ()=> Math.max(1, Math.round(params.fightCd*FPS)); // 反抗冷却（秒 -> 帧）
+
+function step(){
+  frame++;
+  const sp = params.speed;
+
+  // ----- 生产者生长（同一株原地复苏，不凭空新增） -----
+  for(const p of plants){
+    p.energy = Math.min(p.max, p.energy + (p.alive ? 0.0015 : 0.0004));
+  }
+
+  // ----- 被捕食者 -----
+  for(const prey of preys){
+    prey.age++;
+    if(prey.cooldown>0) prey.cooldown--;
+    const nPred = nearest(preds, prey.x, prey.y, 200);
+    const nPlant = nearest(plants.filter(p=>p.alive), prey.x, prey.y, 170);
+    const nMate = nearest(preys.filter(q=>q!==prey), prey.x, prey.y, 130);
+    prey.hidden = nPlant && nPlant.d < CAM_R;
+
+    const feats = prey.features(nPred, nPlant, nMate);
+    prey.decide(feats);
+    const maxV = params.preyMax*sp;
+
+    switch(PREY_ACTS[prey.act]){
+      case 'flee':
+        if(nPred){
+          const [ux,uy] = escapeDir(prey, nPred.e);
+          steer(prey, prey.x+ux*140, prey.y+uy*140, 0.17*sp, maxV*params.preyFleeMul);
+        } else wander(prey,0.05);
+        break;
+      case 'graze':
+        if(nPlant) steer(prey, nPlant.e.x, nPlant.e.y, 0.1*sp, maxV); else wander(prey,0.04); break;
+      case 'hide':
+        if(nPlant) steer(prey, nPlant.e.x, nPlant.e.y, 0.08*sp, maxV*0.7); break;
+      case 'gather':
+        if(nMate) steer(prey, nMate.e.x, nMate.e.y, 0.09*sp, maxV); else wander(prey,0.04); break;
+      default: wander(prey,0.05);
+    }
+
+    // 移动 + 沿墙滑行
+    prey.x += prey.vx; prey.y += prey.vy;
+    slideBounds(prey, 9);
+
+    // 进食生产者
+    if(nPlant && nPlant.d < 11 && nPlant.e.alive){
+      nPlant.e.energy -= 0.12;
+      prey.energy = Math.min(1.3, prey.energy + 0.18);
+      prey.fitness += params.rEat;
+    }
+
+    // 代谢 + 存活奖励
+    prey.energy -= 0.0032*params.metab*(prey.hidden?0.7:1);
+    prey.fitness += params.rSurvive;
+  }
+
+  // ----- 捕食者 -----
+  for(const pred of preds){
+    pred.age++;
+    const nPrey = nearest(preys, pred.x, pred.y, 240);
+    const feats = pred.features(nPrey);
+    pred.decide(feats);
+    const maxV = params.predMax*sp;
+    if(pred.recoil>0) pred.recoil--;
+    if(pred.digest>0) pred.digest--;
+
+    switch(PRED_ACTS[pred.act]){
+      case 'chase':
+        // 追捕力度随捕食意愿变化：意愿低时几乎不会主动扑向猎物
+        if(nPrey) steer(pred, nPrey.e.x, nPrey.e.y, (0.05+0.16*pred.desire*clamp(1.25-pred.energy*0.45,0.35,1))*sp, maxV); else wander(pred,0.04); break;
+      case 'rest':
+        pred.vx*=0.92; pred.vy*=0.92; break;
+      default: wander(pred,0.05);
+    }
+    // 意愿向奖励对应的目标缓慢靠拢（个体学习）
+    pred.desire += (pred.desireTarget - pred.desire) * 0.008;
+    pred.x += pred.vx; pred.y += pred.vy;
+    slideBounds(pred, 9);
+    // 代谢：久未进食会进入饥饿状态，能耗加快，猎物稀缺时猎手随之减少
+    const hunger = frame - pred.lastEat;
+    const hungerMul = hunger > 260 ? 1.7 : hunger > 140 ? 1.25 : 1;
+    pred.energy -= params.predMetab*params.metab*hungerMul;
+    pred.fitness += params.rSurvive*0.6;
+  }
+
+  // ----- 捕食 / 反抗 / 伪装 -----
+  for(const pred of preds){
+    if(pred.energy<=0 || pred.digest>0) continue;
+    const nPrey = nearest(preys, pred.x, pred.y, CATCH_R+4);
+    if(!nPrey) continue;
+    const prey = nPrey.e;
+
+    // 同伴支援（冷却中的个体无法参与抵挡）
+    const allies = [];
+    for(const q of preys){
+      if(q!==prey && q.cooldown<=0 && Math.hypot(q.x-prey.x,q.y-prey.y)<SUPPORT_R) allies.push(q);
+    }
+    prey.support = allies.length;
+
+    // 饱食度：吃饱后捕食动机下降（能量越高越懒得动手）
+    const satiation = clamp(1.35 - pred.energy*0.5, 0.28, 1);
+    const will = pred.desire * satiation;
+    // 是否真的下手，取决于它自己的捕食意愿（由奖励值塑造）
+    if(will < 0.06){ stats.ignore = (stats.ignore||0)+1; continue; }
+
+    // 伪装降低捕获概率
+    // 同类竞争：猎手越拥挤，彼此抢食、惊动猎物，单次得手率越低（自然约束，不是上限）
+    const crowd = 1 / (1 + preds.length * 0.12);
+    let catchP = params.catchBase * will * crowd;
+    if(prey.hidden) catchP *= (1 - params.cam*0.85);
+
+    // 群体反抗：两只及以上联手抵挡一次攻击，之后进入 1 秒冷却
+    if(prey.cooldown<=0 && allies.length>=1){
+      if(Math.random() < params.fight){
+        // 反抗成功：驱离捕食者
+        pred.recoil = 14;
+        pred.energy -= 0.18;
+        const d = Math.hypot(pred.x-prey.x, pred.y-prey.y)||1;
+        pred.vx = (pred.x-prey.x)/d*2.4; pred.vy = (pred.y-prey.y)/d*2.4;
+        prey.energy -= 0.05;
+        prey.fitness += params.rEscape + params.rFight;
+        prey.cooldown = fightCdFrames();
+        for(const a of allies) a.cooldown = fightCdFrames();
+        stats.fightWin++; stats.escape++;
+        continue;
+      }
+    }
+    // 捕获判定
+    if(Math.random() < catchP){
+      prey.fitness += params.rDie;
+      pred.energy = Math.min(2, pred.energy + 0.85);
+      pred.lastEat = frame; pred.digest = params.digestFrames;
+      pred.fitness += params.rEat;
+      stats.caught++; stats.died++;
+      preys.splice(preys.indexOf(prey),1);
+    } else {
+      prey.fitness += params.rEscape*0.5;
+      stats.escape++;
+    }
+  }
+
+  // ----- 死亡清理 -----
+  preys = preys.filter(p=>{
+    if(p.energy<=0 || p.age>620){ stats.died++; return false; } return true;
+  });
+  preds = preds.filter(p=>{
+    if(p.energy<=0 || p.age>params.predLife){ stats.died++; return false; } return true;
+  });
+
+  // ----- 繁殖（仅靠个体交配繁殖，不凭空补生成个体） -----
+  // 不设人为上限：繁殖难易只由「食物是否够吃」自然决定
+  const plantAlive = plants.filter(p=>p.alive).length;
+  const preyRoom = clamp(preys.length/Math.max(plantAlive*0.9, 1), 0, 1);
+  const predRoom = clamp(preds.length/Math.max(preys.length*0.5, 1), 0, 1);
+  reproduce('prey', params.preyThresh, preyRoom, 0.5, params.preyBreed);
+  reproduce('pred', params.predThresh, predRoom, 0.6, params.predBreed);
+
+  // ----- 周期性代际筛选 -----
+  if(frame % 500 === 0) ageGeneration();
+
+  // 记录历史
+  if(frame % 6 === 0){
+    history.push({ t:frame, prey:preys.length, pred:preds.length, plant:plants.filter(p=>p.alive).length });
+    if(history.length>160) history.shift();
+  }
+
+  // ----- 灭绝：不做任何补救，停在当前画面等用户重开 -----
+  const predGone = params.pred>0 && preds.length===0;
+  if(preys.length===0 || predGone){
+    extinct = true; running = false; paused = false;
+    setStatus();
+  }
+}
+
+function reproduce(kind, thresh, density, cost, breedP=0.02){
+  const list = kind==='prey'?preys:preds;
+  if(list.length>900) return;        // 仅防浏览器卡死的熔断，不参与生态
+  // 密度：食物越紧张越难繁殖，没有硬上限
+  for(const parent of list){
+    if(parent.energy < thresh || Math.random()>breedP*(1-density*0.7)) continue;
+    // 选一名高适应度父本交叉
+    const mate = [...list].sort((a,b)=>b.fitness-a.fitness)[0];
+    const w = breedNet(parent.weights, mate.weights);
+    parent.energy -= cost;
+    let child;
+    if(kind==='prey'){
+      child = new Prey(parent.x+rand(-8,8), parent.y+rand(-8,8), w);
+    } else {
+      // 捕食意愿也遗传：后代在父母的基础上小幅变异
+      const mom = mate.desire!==undefined ? mate.desire : parent.desire;
+      const kidDesire = clamp((parent.desire+mom)/2 + randn()*0.05, 0, 1);
+      child = new Predator(parent.x+rand(-8,8), parent.y+rand(-8,8), w, kidDesire);
+    }
+    child.energy = kind==='pred' ? 0.7 : 0.55;
+    list.push(child); stats.born++;
+    if(list.length>900) break;
+  }
+}
+
+function ageGeneration(){
+  generation++;
+  // 滚动保存精英权重（历史最高适应度）
+  if(preys.length){
+    const best = [...preys].sort((a,b)=>b.fitness-a.fitness)[0];
+    if(!elitePrey || best.fitness > (elitePrey._fit||-Infinity)){
+      elitePrey = cloneNet(best.weights); elitePrey._fit = best.fitness;
+    }
+  }
+  if(preds.length){
+    const best = [...preds].sort((a,b)=>b.fitness-a.fitness)[0];
+    if(!elitePred || best.fitness > (elitePred._fit||-Infinity)){
+      elitePred = cloneNet(best.weights); elitePred._fit = best.fitness;
+    }
+  }
+}
+
+// ---------- 渲染 ----------
+function render(){
+  ctx.clearRect(0,0,W,H);
+  // 背景微光网格
+  ctx.strokeStyle='rgba(255,255,255,0.03)'; ctx.lineWidth=1;
+  for(let x=0;x<W;x+=40){ ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke(); }
+  for(let y=0;y<H;y+=40){ ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke(); }
+
+  // 生产者
+  for(const p of plants){
+    if(!p.alive) continue;
+    const r = 3 + p.energy*3.5;
+    ctx.beginPath(); ctx.arc(p.x,p.y,r,0,TAU);
+    ctx.fillStyle = `rgba(76,175,109,${0.35+p.energy*0.55})`;
+    ctx.fill();
+  }
+
+  // 被捕食者
+  for(const prey of preys){
+    const e = clamp(prey.energy,0,1);
+    const r = 3.5 + e*2.5;
+    if(prey.hidden){
+      ctx.beginPath(); ctx.arc(prey.x,prey.y,CAM_R*0.7,0,TAU);
+      ctx.fillStyle='rgba(76,175,109,0.08)'; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(prey.x,prey.y,r,0,TAU);
+    if(prey.hidden){
+      ctx.fillStyle=`rgba(${Math.round(242-e*40)},244,${Math.round(231-e*60)},0.95)`;
+    } else {
+      ctx.fillStyle=`rgba(242,244,241,${0.55+e*0.45})`;
+    }
+    ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.25)'; ctx.lineWidth=1; ctx.stroke();
+  }
+
+  // 捕食者
+  for(const pred of preds){
+    const e = clamp(pred.energy,0,1);
+    const r = 4.5 + e*3;
+    ctx.beginPath(); ctx.arc(pred.x,pred.y,r,0,TAU);
+    ctx.fillStyle = pred.recoil>0 ? 'rgba(150,60,60,0.9)' : `rgba(224,82,82,${0.6+e*0.4})`;
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(pred.x,pred.y,r*0.4,0,TAU);
+    ctx.fillStyle='rgba(255,220,220,0.8)'; ctx.fill();
+  }
+
+  // 灭绝提示（停在画面上，等用户重开）
+  if(extinct){
+    ctx.fillStyle='rgba(10,16,13,0.72)';
+    ctx.fillRect(0,0,W,H);
+    ctx.textAlign='center';
+    ctx.fillStyle='rgba(231,236,232,0.95)';
+    ctx.font='600 20px "Noto Sans SC",sans-serif';
+    ctx.fillText(preys.length===0 ? '被捕食者已灭绝' : '捕食者已灭绝', W/2, H/2 - 12);
+    ctx.fillStyle='rgba(147,163,154,0.95)';
+    ctx.font='400 13px "Noto Sans SC",sans-serif';
+    ctx.fillText('食物链断裂，本局结束 · 点击「开始演化」从初始状态重来', W/2, H/2 + 20);
+    ctx.textAlign='start';
+  }
+}
+
+// ---------- 趋势图 ----------
+function drawChart(){
+  const cw = chart.clientWidth, ch = 200;
+  cctx.clearRect(0,0,cw,ch);
+  if(history.length<2) return;
+  const t0 = history[0].t, t1 = history[history.length-1].t;
+  const maxBig = Math.max(10, ...history.map(h=>Math.max(h.prey,h.plant)));
+  const maxPred = Math.max(4, ...history.map(h=>h.pred));
+  const padL = 26, padR = 24, padB = 16, padT = 6;
+  const plotW = cw-padL-padR, plotH = ch-padB-padT;
+  cctx.font='9px "JetBrains Mono",monospace'; cctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y = padT + plotH*i/4;
+    cctx.strokeStyle='rgba(255,255,255,0.06)';
+    cctx.beginPath(); cctx.moveTo(padL,y); cctx.lineTo(cw-padR,y); cctx.stroke();
+    cctx.fillStyle='rgba(147,163,154,0.85)';
+    cctx.fillText(String(Math.round(maxBig*(1-i/4))), 2, y+3);
+    cctx.fillStyle='rgba(224,82,82,0.85)';
+    const lbl=String(Math.round(maxPred*(1-i/4)));
+    cctx.fillText(lbl, cw-2-cctx.measureText(lbl).width, y+3);
+  }
+  cctx.fillStyle='rgba(147,163,154,0.8)';
+  cctx.fillText('0', padL, ch-4);
+  cctx.fillText((t1/60).toFixed(0)+'s', cw-padR-16, ch-4);
+  const series = [
+    {k:'plant', color:'#4caf6d', max:maxBig},
+    {k:'prey',  color:'#f2f4f1', max:maxBig},
+    {k:'pred',  color:'#e05252', max:maxPred}
+  ];
+  series.forEach(s=>{
+    cctx.beginPath(); cctx.strokeStyle=s.color; cctx.lineWidth=1.6;
+    history.forEach((h,i)=>{
+      const x = padL + (t1>t0 ? (h.t-t0)/(t1-t0) : 0)*plotW;
+      const y = padT + plotH - (h[s.k]/s.max)*plotH;
+      i?cctx.lineTo(x,y):cctx.moveTo(x,y);
+    });
+    cctx.stroke();
+  });
+}
+
+// 猎手—猎物双曲线：横轴为时间（秒），系统自绘
+function drawChart2(){
+  const cw = chart2.clientWidth, ch = 200;
+  cctx2.clearRect(0,0,cw,ch);
+  if(history.length<2) return;
+  const t0 = history[0].t, t1 = history[history.length-1].t;
+  const maxPrey = Math.max(10, ...history.map(h=>h.prey));
+  const maxPred = Math.max(4, ...history.map(h=>h.pred));
+  const padL = 26, padR = 26, padB = 16, padT = 6;
+  const plotW = cw-padL-padR, plotH = ch-padB-padT;
+
+  // 网格 + 左右两套纵轴刻度：左=被捕食者（白），右=捕食者（红）
+  cctx2.strokeStyle='rgba(255,255,255,0.06)'; cctx2.font='9px "JetBrains Mono",monospace'; cctx2.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y = padT + plotH*i/4;
+    cctx2.beginPath(); cctx2.moveTo(padL,y); cctx2.lineTo(cw-padR,y); cctx2.stroke();
+    cctx2.fillStyle='rgba(242,244,241,0.72)';
+    cctx2.fillText(Math.round(maxPrey*(1-i/4)), 2, y+3);
+    cctx2.fillStyle='rgba(224,82,82,0.85)';
+    const lbl=String(Math.round(maxPred*(1-i/4)));
+    cctx2.fillText(lbl, cw-2-cctx2.measureText(lbl).width, y+3);
+  }
+  // 横轴时间刻度（秒）
+  cctx2.fillStyle='rgba(147,163,154,0.8)';
+  cctx2.fillText('0', padL, ch-4);
+  cctx2.fillText((t1/60).toFixed(0)+'s', cw-padR-16, ch-4);
+
+  const series = [
+    {k:'pred', color:'#e05252', max:maxPred}, {k:'prey', color:'#f2f4f1', max:maxPrey}
+  ];
+  series.forEach(s=>{
+    cctx2.beginPath(); cctx2.strokeStyle=s.color; cctx2.lineWidth=1.6;
+    history.forEach((h,i)=>{
+      const x = padL + (t1>t0 ? (h.t-t0)/(t1-t0) : 0)*plotW;
+      const y = padT + plotH - (h[s.k]/s.max)*plotH;
+      i?cctx2.lineTo(x,y):cctx2.moveTo(x,y);
+    });
+    cctx2.stroke();
+  });
+}
+
+// ---------- HUD ----------
+function updateHUD(){
+  $('hudPrey').textContent = preys.length;
+  $('hudPred').textContent = preds.length;
+  $('hudPlant').textContent = plants.filter(p=>p.alive).length;
+  $('hudGen').textContent = generation;
+  const dEl = $('vDesire');
+  if(dEl){
+    dEl.textContent = preds.length
+      ? (preds.reduce((s,p)=>s+p.desire,0)/preds.length).toFixed(2)
+      : '0.00';
+  }
+}
+
+// ---------- 记忆存档 ----------
+const MEM_KEY = 'ecosim_memory_v1';
+function saveMemory(){
+  const data = {
+    generation, params:{...params},
+    elitePrey, elitePred, history: history.slice(-80),
+    savedAt: new Date().toISOString()
+  };
+  localStorage.setItem(MEM_KEY, JSON.stringify(data));
+  $('saveStatus').textContent = `已保存：第 ${generation} 代，含 ${preys.length} 只被捕食者 / ${preds.length} 只捕食者的最优权重。`;
+}
+function loadMemory(){
+  const raw = localStorage.getItem(MEM_KEY);
+  if(!raw){ $('saveStatus').textContent = '没有可读取的存档。'; return; }
+  const data = JSON.parse(raw);
+  // 兼容旧存档：数组形式的单层权重组会自动铺进新网络的隐藏层
+  elitePrey = toNet(data.elitePrey, PREY_FEATS, PREY_HIDDEN, PREY_ACTS.length);
+  elitePred = toNet(data.elitePred, PRED_FEATS, PRED_HIDDEN, PRED_ACTS.length);
+  if(elitePrey && data.elitePrey && data.elitePrey._fit!==undefined) elitePrey._fit = data.elitePrey._fit;
+  if(elitePred && data.elitePred && data.elitePred._fit!==undefined) elitePred._fit = data.elitePred._fit;
+  generation = data.generation || 0;
+  if(data.params) Object.assign(params, data.params);
+  history = data.history || [];
+  // 同步滑杆
+  sliderMap.forEach(([pid,key,vid,fmt])=>{ $(pid).value = params[key]; $(vid).textContent = fmt(params[key]); });
+  initWorld(true);
+  inherited = true;
+  $('saveStatus').textContent = `已读取第 ${generation} 代记忆，新个体将在其经验基础上继续演化。`;
+}
+function wipeMemory(){
+  localStorage.removeItem(MEM_KEY);
+  elitePrey = elitePred = null; generation = 0;
+  $('saveStatus').textContent = '记忆已清空。';
+}
+
+// ---------- 界面绑定 ----------
+function bindUI(){
+  $('btnStart').addEventListener('click', ()=>{
+    // 灭绝（或世界为空）后点开始，直接从初始状态重开一局
+    if(extinct || preys.length===0){ extinct = false; initWorld(false); }
+    running = true; paused = false;
+    setStatus();
+  });
+  $('btnPause').addEventListener('click', ()=>{
+    if(!running) return;
+    paused = !paused; setStatus();
+  });
+  $('btnReset').addEventListener('click', ()=>{
+    running = false; paused = false; inherited = false; extinct = false;
+    initWorld(false); setStatus();
+    $('saveStatus').textContent = '已重置世界（记忆存档仍保留在本地）。';
+  });
+  $('btnSave').addEventListener('click', saveMemory);
+  $('btnLoad').addEventListener('click', loadMemory);
+  $('btnWipe').addEventListener('click', wipeMemory);
+}
+function setStatus(){
+  const pill = $('statusPill'), txt = $('statusText');
+  if(extinct){ pill.classList.remove('run'); txt.textContent='已灭绝'; return; }
+  if(!running){ pill.classList.remove('run'); txt.textContent='未开始'; }
+  else if(paused){ pill.classList.remove('run'); txt.textContent='已暂停'; }
+  else { pill.classList.add('run'); txt.textContent='演化中'; }
+}
+
+// ---------- 主循环 ----------
+function loop(){
+  if(running && !paused) step();
+  render(); drawChart(); drawChart2(); updateHUD();
+  requestAnimationFrame(loop);
+}
+
+// ---------- 启动 ----------
+resize();
+bindSliders();
+bindUI();
+// 尝试自动读取上次存档提示
+(function(){
+  const raw = localStorage.getItem(MEM_KEY);
+  if(raw){ const d=JSON.parse(raw); $('saveStatus').textContent=`本地存在第 ${d.generation||0} 代存档，点击“读取记忆”即可继承。`; }
+})();
+initWorld(false);
+loop();
+
+// ---------- 调试/实验钩子（不影响正常使用） ----------
+window.__sim = {
+  counts: ()=>({ prey:preys.length, pred:preds.length,
+    plant:plants.filter(p=>p.alive).length, gen:generation, frame }),
+  params,
+  elite: ()=>({ prey:elitePrey, pred:elitePred }),
+  avgWeights(){
+    const avg = list => {
+      if(!list.length) return null;
+      const net = cloneNet(list[0].weights);
+      const n = list.length;
+      net.w1 = net.w1.map((row,i)=>row.map((_,j)=>list.reduce((s,e)=>s+e.weights.w1[i][j],0)/n));
+      net.b1 = net.b1.map((_,j)=>list.reduce((s,e)=>s+e.weights.b1[j],0)/n);
+      net.w2 = net.w2.map((row,i)=>row.map((_,j)=>list.reduce((s,e)=>s+e.weights.w2[i][j],0)/n));
+      net.b2 = net.b2.map((_,a)=>list.reduce((s,e)=>s+e.weights.b2[a],0)/n);
+      return net;
+    };
+    return { prey:avg(preys), pred:avg(preds) };
+  },
+  advance(n){ for(let i=0;i<n;i++) step(); },
+  policy(frames=600){   // 统计「能量区间 × 是否有天敌在旁」下各动作的使用次数
+    const lo=Array(PREY_ACTS.length).fill(0), hi=Array(PREY_ACTS.length).fill(0);
+    const loT=Array(PREY_ACTS.length).fill(0), hiT=Array(PREY_ACTS.length).fill(0);
+    for(let i=0;i<frames;i++){
+      step();
+      for(const q of preys){
+        const threat = nearest(preds, q.x, q.y, 150) ? 1 : 0;
+        if(q.energy<0.4){ lo[q.act]++; if(threat) loT[q.act]++; }
+        else if(q.energy>0.75){ hi[q.act]++; if(threat) hiT[q.act]++; }
+      }
+    }
+    return { lo, hi, loT, hiT, n:preys.length };
+  },
+  reset(){ initWorld(false); },
+  history
+};
+</script>
+</body>
+</html>
