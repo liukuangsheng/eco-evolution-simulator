@@ -1,0 +1,22 @@
+name: import-html
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    if: ${{ !contains(github.event.head_commit.message, 'imported') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and commit verbatim
+        run: |
+          curl -sSL "https://p6-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/rc/pc/super_tool/c5ed0a591e994e36aca5c6daedf0a803.html?lk3s=8e244e95&rcl=20261127113726341F6AB3F48164EB3566&rrcfp=f512b60b&x-expires=1797047203&x-signature=8cGcXpXar3rhyaCWqwUUR%2Fh2PkA%3D&use_xbridge3=true&loader_name=forest&need_sec_link=1&sec_link_scene=im&theme=dark" -o index.html
+          sha256sum index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "imported: 生态进化模拟器 (verbatim single-file HTML)" || echo "nothing to commit"
+          git push
